@@ -377,12 +377,16 @@ def followup(send):
                 print(f"skip:  {r['Company']} | {r['Email']} | no body file with a 'Hi <name>,' line")
                 continue
             _, ids = m.search(None, "TO", r["Email"])
+            # IMAP TO is a substring match (a@x.com hits ba@x.com): keep exact To addresses only
+            ids = [i for i in ids[0].split() if r["Email"].lower() in
+                   {x.lower() for _, x in email.utils.getaddresses([email.message_from_bytes(
+                       m.fetch(i, "(BODY.PEEK[HEADER.FIELDS (TO)])")[1][0][1]).get("To", "")])}]
             msgid = None
-            if len(ids[0].split()) >= 2:  # a duplicate send already made it two (user, 17 Nov 2026)
-                print(f"skip:  {r['Company']} | {r['Email']} | already sent {len(ids[0].split())} emails")
+            if len(ids) >= 2:  # a duplicate send already made it two (user, 17 Nov 2026)
+                print(f"skip:  {r['Company']} | {r['Email']} | already sent {len(ids)} emails")
                 continue
-            if ids[0]:
-                _, d = m.fetch(ids[0].split()[-1], "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+            if ids:
+                _, d = m.fetch(ids[-1], "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
                 msgid = email.message_from_bytes(d[0][1]).get("Message-ID")
             todo.append((r, body, hi.group(1), msgid))
     finally:

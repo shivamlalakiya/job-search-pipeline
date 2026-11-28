@@ -465,7 +465,8 @@ def mail_check():
     b = shlex.join([sys.executable, str(ROOT / "outreach" / "bounces.py")])
     retry = f"{b} --retry" + (" --send" if profiles.AUTOSEND else "")
     bl = open(profiles.DIR / "outreach" / "bounces.log", "a")
-    subprocess.Popen(f"{retry}; {b} followup --send", shell=True, cwd=ROOT,
+    follow = f"{b} followup" + (" --send" if profiles.AUTOSEND else "")
+    subprocess.Popen(f"{retry}; {follow}", shell=True, cwd=ROOT,
                      stdout=bl, stderr=bl, start_new_session=True)
 
 
@@ -508,7 +509,8 @@ def main():
     done = submitted()
     applies = stalls = rc = 0
     bounce_at = len(done)
-    mail_check()  # follow-ups owed since the last run go out at the start, not only after 5 applies
+    if not a.dry_run:  # a dry run sends nothing
+        mail_check()  # follow-ups owed since the last run go out at the start, not only after 5 applies
     last_fp = None
 
     while True:
