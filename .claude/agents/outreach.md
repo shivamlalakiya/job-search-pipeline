@@ -28,7 +28,7 @@ The spawn prompt gives you the company, the role, the apply URL, the path to the
 
    Always pass the company: the unfiltered tracker is 200KB.
 
-2. **Read the brief** if you were given one, for the posting text and the req id. Briefs carry no contact field, so a contact only reaches you through the spawn prompt or through Workflow C's sweep sheet, `Shortlist and contacts`. Use one that is already there rather than researching again.
+2. **Read the brief** if you were given one, for the posting text. Never put a req or job id in the subject or body. Briefs carry no contact field, so a contact only reaches you through the spawn prompt or through Workflow C's sweep sheet, `Shortlist and contacts`. Use one that is already there rather than researching again.
 
 3. **Find a named human** who owns the role: the recruiter or hiring manager named on the posting, on the company's careers or team page, or on LinkedIn. Prefer `WebSearch`. `WebFetch` is pre-approved only for `rocketreach.co` and `www.harvey.ai`, so fetching another company's site will raise a permission prompt on the user's screen. That is fine, it is just slow, so search before you fetch.
 
@@ -49,11 +49,11 @@ The spawn prompt gives you the company, the role, the apply URL, the path to the
 
 6. **Build it**, always attaching the tailored resume:
 
-       python3 outreach/mkemail.py --to <address> --subject "<Role>, req <id>" \
+       python3 outreach/mkemail.py --to <address> --subject "<Role> application" \
            --body <profile>/outreach/<slug>.txt --attach <profile>/resumes/Resume_<Name>_<Company>.pdf
 
    - Address is `found`: add `--send`. The user authorised this on 9 Sep 2026, so do not wait for approval.
-   - Address is `derived`: build the `.eml` and **do not send**. A wrong recipient cannot be recalled, so the user gives a quick yes first.
+   - Address is `derived`: follow `<profile>/profile.md` "Outreach permission". Where it allows derived or aggregator-pattern sends (Neha since 15 Oct 2026: "send, do not hold"), add `--send`. Otherwise build the `.eml` and **do not send**: a wrong recipient cannot be recalled, so the user gives a quick yes first. The one-email-per-person and common-name holds still apply either way.
 
 7. **Record the row:**
 

@@ -2,7 +2,7 @@
 """Build one outreach email as a .eml draft, and optionally send it.
 
     python3 outreach/mkemail.py --to jane.doe@example.org \
-        --subject "Data Engineer II, req 0000247737" \
+        --subject "Data Engineer II application" \
         --body profiles/YourName/outreach/example_doe.txt \
         --attach profiles/YourName/resumes/Resume_YourName_Example.pdf
 
@@ -170,6 +170,10 @@ def main():
     p.add_argument("--attach", help="path to a PDF")
     p.add_argument("--send", action="store_true")
     a = p.parse_args()
+    # No req or job id in a new email (user, 17 Nov 2026): a LinkedIn id reads as clutter.
+    for where, text in (("subject", a.subject), ("body", pathlib.Path(a.body).read_text())):
+        if re.search(r"\breq\b|\d{6,}", text, re.I):
+            sys.exit(f"Refused: the {where} carries a req or job id. Drop it (docs/outreach.md rule 4).")
 
     m = build(a.to, a.subject, a.body, a.attach)
     out = pathlib.Path(a.body).with_suffix(".eml")
