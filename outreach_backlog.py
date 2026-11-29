@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """One headless outreach session per submitted row that has no Outreach row at all.
 
+    python3 outreach_backlog.py [YYYY-MM-DD]   # only rows submitted on or after that date
+
 Skips rows submitted today: run_bulk.py already spawns outreach for those.
 Results go to <profile>/bulk_runs.log, stage "outreach".
 """
-import datetime, subprocess
+import datetime, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import openpyxl
 import jobs, run_bulk
@@ -18,8 +20,12 @@ have = [(o["Company"], str(o["Role"] or "")) for o in (dict(zip(O[0], r)) for r 
 # sent those contacts a second first email.
 covered = lambda c, role: any(oc == c and jobs.same_role(orole, role) for oc, orole in have)
 today = f"{datetime.date.today()}"
+since = sys.argv[1] if len(sys.argv) > 1 else ""  # optional YYYY-MM-DD lower bound
+if since:
+    datetime.date.fromisoformat(since)  # a non-ISO value would compare True for every row
 rows = [r for r in jobs.app_rows() if r["Status"] == "submitted"
-        and not covered(r["Company"], str(r["Role"] or "")) and str(r["Date"])[:10] != today]
+        and not covered(r["Company"], str(r["Role"] or "")) and (not since or (re.match(r"\d{4}-\d\d-\d\d", str(r["Date"])) and since <= str(r["Date"])[:10]))
+        and str(r["Date"])[:10] != today]
 print(len(rows), "rows", flush=True)
 
 

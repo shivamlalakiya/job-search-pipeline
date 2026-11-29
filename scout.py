@@ -82,12 +82,19 @@ def search(kw, loc, days, pages):
     for p in range(pages):
         url = SEARCH.format(kw=urllib.parse.quote(kw), loc=urllib.parse.quote(loc),
                             secs=days * 86400, start=len(found))  # pages hold 10 cards, not 25
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": ats.UA}),
-                                        timeout=20) as r:
-                page = cards(r.read().decode("utf-8", "replace"))
-        except Exception as e:  # 429 once LinkedIn has had enough; keep what we have
-            print(f"  {kw!r} page {p}: {e}", file=sys.stderr)
+        page = None
+        for wait in (0, 30, 90):  # LinkedIn 429s in bursts; one throttle used to end the keyword
+            time.sleep(wait)
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": ats.UA}),
+                                            timeout=20) as r:
+                    page = cards(r.read().decode("utf-8", "replace"))
+                break
+            except Exception as e:
+                print(f"  {kw!r} page {p}: {e}", file=sys.stderr)
+                if "429" not in str(e):
+                    break
+        if page is None:  # still throttled or a real error; keep what we have
             break
         if p == 0 and not page:
             # cards() reads LinkedIn's class names; a markup change looks exactly

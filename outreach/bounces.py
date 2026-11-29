@@ -314,19 +314,25 @@ def company_key(name):
     return re.sub(r"[^a-z0-9]", "", n.lower())
 
 
+def business_days(sent, today):
+    """Weekdays after the send date, up to and including today."""
+    return sum((sent + timedelta(days=i)).weekday() < 5 for i in range(1, (today - sent).days + 1))
+
+
 def followup_rows(rows, apps, rejected_text, today):
-    """Outreach rows owed one follow-up: delivered, a week old, no reply, the
+    """Outreach rows owed one follow-up: delivered, 3 or more business days
+    old (set by the user 17 Nov 2026, was a week), no reply, the
     application still `submitted`, no rejection in the inbox naming the
     company, and no follow-up drafted or sent before."""
     status = {(r["Company"], r["Role"]): r["Status"] for r in apps}
-    week = (today - timedelta(days=7)).isoformat()
     out = []
     seen = {(r["Email"] or "").lower() for r in rows if "followup" in (r["Notes"] or "").lower()}
     for r in rows:
         k = company_key(r["Company"])
         if (r["Status"] == "sent" and not r.get("Reply") and r["Email"]
                 and r.get("Address Verified") in ("delivered", "verified")
-                and str(r["Date"] or "")[:10] <= week
+                and re.match(r"\d{4}-\d\d-\d\d", str(r["Date"] or ""))
+                and business_days(date.fromisoformat(str(r["Date"])[:10]), today) >= 3
                 and status.get((r["Company"], r["Role"])) == "submitted"
                 and not (len(k) > 2 and k in rejected_text)
                 and company_key(r["Email"].split("@")[1]) not in rejected_text  # sender domain
@@ -371,9 +377,16 @@ def followup(send):
                 print(f"skip:  {r['Company']} | {r['Email']} | no body file with a 'Hi <name>,' line")
                 continue
             _, ids = m.search(None, "TO", r["Email"])
+            # IMAP TO is a substring match (a@x.com hits ba@x.com): keep exact To addresses only
+            ids = [i for i in ids[0].split() if r["Email"].lower() in
+                   {x.lower() for _, x in email.utils.getaddresses([email.message_from_bytes(
+                       m.fetch(i, "(BODY.PEEK[HEADER.FIELDS (TO)])")[1][0][1]).get("To", "")])}]
             msgid = None
-            if ids[0]:
-                _, d = m.fetch(ids[0].split()[-1], "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+            if len(ids) >= 2:  # a duplicate send already made it two (user, 17 Nov 2026)
+                print(f"skip:  {r['Company']} | {r['Email']} | already sent {len(ids)} emails")
+                continue
+            if ids:
+                _, d = m.fetch(ids[-1], "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
                 msgid = email.message_from_bytes(d[0][1]).get("Message-ID")
             todo.append((r, body, hi.group(1), msgid))
     finally:
@@ -639,7 +652,8 @@ def selfcheck():
     assert followup_rows([o], ok, "", t) == [o]
     assert not followup_rows([o], ok, "yourapplicationtoacme", t)
     assert not followup_rows([dict(o, Company="Zz")], [dict(ok[0], Company="Zz")], "noreplyacmecomwehavedecided", t)
-    assert not followup_rows([dict(o, Date="2026-11-01")], ok, "", t)
+    assert not followup_rows([dict(o, Date="2026-11-02")], ok, "", t)  # Mon to Wed: 2 business days
+    assert followup_rows([dict(o, Date="2026-10-30")], ok, "", t)  # Fri to Wed: 3, weekend skipped
     assert not followup_rows([dict(o, Notes="followup sent 2026-11-04")], ok, "", t)
     assert not followup_rows([o], [dict(ok[0], Status="interview")], "", t)
     assert not followup_rows([dict(o, Reply="x")], ok, "", t)

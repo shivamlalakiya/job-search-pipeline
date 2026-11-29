@@ -19,7 +19,7 @@ Same rules as docs/workflows.md Workflow C: one browser session at a time
 an outreach session per new submission, bounces.py --retry every 5 submissions.
 Stops after 3 rounds with no change to the queue, like the Stop hook.
 """
-import argparse, contextlib, datetime, hashlib, io, json, os, pathlib, re, secrets, string, subprocess, sys, tempfile, time
+import argparse, contextlib, datetime, hashlib, io, json, os, pathlib, re, secrets, shlex, string, subprocess, sys, tempfile, time
 import jobs, profiles
 
 ROOT = profiles.ROOT
@@ -459,6 +459,17 @@ def selfcheck():
     print("ok")
 
 
+def mail_check():
+    """Bounce retry, then the follow-ups owed (3 business days, no reply), in
+    the background. Sequential so both never hold Gmail IMAP at once."""
+    b = shlex.join([sys.executable, str(ROOT / "outreach" / "bounces.py")])
+    retry = f"{b} --retry" + (" --send" if profiles.AUTOSEND else "")
+    bl = open(profiles.DIR / "outreach" / "bounces.log", "a")
+    follow = f"{b} followup" + (" --send" if profiles.AUTOSEND else "")
+    subprocess.Popen(f"{retry}; {follow}", shell=True, cwd=ROOT,
+                     stdout=bl, stderr=bl, start_new_session=True)
+
+
 def main():
     if sys.argv[1:] == ["selfcheck"]:
         return selfcheck()
@@ -498,6 +509,8 @@ def main():
     done = submitted()
     applies = stalls = rc = 0
     bounce_at = len(done)
+    if not a.dry_run:  # a dry run sends nothing
+        mail_check()  # follow-ups owed since the last run go out at the start, not only after 5 applies
     last_fp = None
 
     while True:
@@ -562,11 +575,7 @@ def main():
                     outreach[k] = spawn("outreach", tracked[k])
             done = now
             if len(done) - bounce_at >= 5:
-                bl = open(profiles.DIR / "outreach" / "bounces.log", "a")
-                c = [sys.executable, str(ROOT / "outreach" / "bounces.py"), "--retry"]
-                if profiles.AUTOSEND:
-                    c.append("--send")
-                subprocess.Popen(c, cwd=ROOT, stdout=bl, stderr=bl, start_new_session=True)
+                mail_check()
                 bounce_at = len(done)
             if a.limit and applies >= a.limit:
                 print(f"--limit {a.limit} reached")
