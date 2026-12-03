@@ -773,7 +773,10 @@ def chrome():
     if pid:
         sys.exit(f"in use: {d} held by pid {pid} without remote debugging. Quit that Chrome first.")
     subprocess.run(["open", "-na", "Google Chrome", "--args", f"--user-data-dir={d}",
-                    f"--remote-debugging-port={CDP_PORT}", "--no-first-run"], check=True)
+                    f"--remote-debugging-port={CDP_PORT}", "--no-first-run",
+                    # Playwright launches the same folder with these two; without them
+                    # each side encrypts cookies with a different key and Gmail signs out.
+                    "--use-mock-keychain", "--password-store=basic"], check=True)
     for _ in range(20):
         time.sleep(0.5)
         if cdp():
